@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>DeevSeed — 17안 전체 통합 맵 에디터 (1:1 원본)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #080d14; color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #app { display: flex; flex-direction: column; width: 100%; height: 100vh; height: 100dvh; }
+  #topbar {
+    display: flex; align-items: center; gap: 7px; padding: 7px 10px;
+    background: #0f172a; border-bottom: 1px solid #1e293b; flex-shrink: 0; overflow-x: auto;
+  }
+  .btn {
+    height: 42px; padding: 0 12px; border-radius: 9px;
+    border: 1.5px solid #334155; background: #1e293b; color: #f1f5f9;
+    font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn.play { background: #059669; border-color: #34d399; color: #fff; padding: 0 16px; }
+  .btn.stop { background: #dc2626; border-color: #f87171; color: #fff; padding: 0 16px; }
+  .btn.active { background: #0e7490; border-color: #22d3ee; color: #fff; }
+  .btn.map { background: #0c2c42; border-color: #38bdf8; color: #7dd3fc; }
+  .spacer { flex: 1; }
+
+  #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #070c12; }
+  canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+
+  #palette {
+    display: flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 10px;
+    background: #0f172a; border-top: 1px solid #1e293b; flex-shrink: 0; overflow-x: auto;
+  }
+  .tool {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 48px; padding: 0 13px; border-radius: 11px;
+    border: 2px solid #334155; background: #162234; color: #cbd5e1;
+    font-size: 13.5px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .tool.sel { border-color: #38bdf8; background: #0c4a6e; color: #fff; box-shadow: 0 0 12px rgba(56,189,248,0.4); }
+  .sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.4); }
+  .kbd {
+    font-family: ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 800;
+    padding: 1px 5px; border-radius: 4px; background: rgba(15,23,42,0.75);
+    border: 1px solid #475569; color: #94a3b8;
+  }
+  .tool.sel .kbd { color: #e0f2fe; border-color: #38bdf8; }
+
+  #hintPill {
+    position: absolute; left: 10px; top: 8px; pointer-events: none;
+    background: rgba(15, 23, 42, 0.86); border: 1px solid #334155;
+    padding: 5px 11px; border-radius: 8px; font-size: 12px; color: #cbd5e1;
+  }
+  #touchPad { position: absolute; inset: 0; pointer-events: none; display: none; }
+  .pad-l {
+    position: absolute; left: 18px; bottom: 18px;
+    display: grid; grid-template-columns: 60px 60px 60px; grid-template-rows: 56px 56px;
+    gap: 8px; pointer-events: auto;
+  }
+  .pad-r {
+    position: absolute; right: 18px; bottom: 18px;
+    display: flex; gap: 12px; align-items: flex-end; pointer-events: auto;
+  }
+  .tbtn {
+    border-radius: 14px; border: 2px solid rgba(148,163,184,0.5);
+    background: rgba(15, 23, 42, 0.78); color: #fff;
+    font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    touch-action: none;
+  }
+  .tbtn.down { background: rgba(14, 116, 144, 0.9); border-color: #38bdf8; }
+  .t-jump { width: 86px; height: 86px; border-radius: 50%; background: rgba(5,150,105,0.78); border-color: #34d399; }
+  .t-grap { width: 74px; height: 74px; border-radius: 50%; background: rgba(8,145,178,0.78); border-color: #22d3ee; }
+
+  #helpModal {
+    position: absolute; inset: 0; background: rgba(6,10,16,0.78);
+    display: none; align-items: center; justify-content: center; z-index: 30;
+  }
+  .hcard {
+    background: #0f172a; border: 1.5px solid #38bdf8; border-radius: 14px;
+    padding: 20px 24px; max-width: 540px; width: 92%; color: #e2e8f0;
+  }
+  .hcard h2 { font-size: 16px; color: #38bdf8; margin-bottom: 12px; }
+  .hgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 16px; font-size: 13px; margin-bottom: 14px; }
+  .hrow { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid #1e293b; padding-bottom: 4px; }
+  #toast {
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.95); border: 1.5px solid #38bdf8;
+    color: #fff; padding: 8px 18px; border-radius: 10px; font-weight: 700; font-size: 13.5px;
+    pointer-events: none; opacity: 0; transition: opacity 0.2s;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <button class="btn map" id="overviewBtn">🗺 전체 보기 [M]</button>
+    <button class="btn play" id="modeBtn">▶ 플레이 [P]</button>
+    <button class="btn" id="panBtn">✋ 이동 [Space]</button>
+    <button class="btn" id="undoBtn">↩ 취소 [Z]</button>
+    <button class="btn" id="redoBtn">↪ 다시 [Y]</button>
+    <button class="btn" id="extraBtn">＋기믹 [G]</button>
+    <button class="btn" id="zoomOutBtn">－</button>
+    <button class="btn" id="zoomInBtn">＋</button>
+    <div class="spacer"></div>
+    <button class="btn" id="helpBtn">? 단축키</button>
+    <button class="btn" id="resetBtn">원본 복원</button>
+    <button class="btn" id="savePngBtn">🖼 PNG</button>
+    <button class="btn" id="saveJsonBtn">💾 JSON</button>
+  </div>
+
+  <div id="stage">
+    <canvas id="c" tabindex="0"></canvas>
+    <div id="hintPill">전체 보기 중: 수정할 지점을 탭(클릭)하면 그 자리로 큼직하게 확대됩니다</div>
+    <div id="toast"></div>
+    <div id="helpModal" onclick="if(event.target===this)toggleHelp()">
+      <div class="hcard">
+        <h2>키보드 단축키 안내</h2>
+        <div class="hgrid">
+          <div class="hrow"><span>전체 보기 ↔ 확대 편집</span><span class="kbd">M</span></div>
+          <div class="hrow"><span>현재 화면에서 플레이</span><span class="kbd">P / Tab</span></div>
+          <div class="hrow"><span>화면 이동 (드래그)</span><span class="kbd">Space + 드래그</span></div>
+          <div class="hrow"><span>확대 / 축소</span><span class="kbd">+ / - / 휠</span></div>
+          <div class="hrow"><span>실행 취소 / 다시</span><span class="kbd">Z / Y</span></div>
+          <div class="hrow"><span>기본 브러시 1~6</span><span class="kbd">1 ~ 6</span></div>
+          <div class="hrow"><span>지우개 바로선택</span><span class="kbd">6 / E / X</span></div>
+          <div class="hrow"><span>추가 기믹 / 바 토글</span><span class="kbd">7~0,- / G</span></div>
+          <div class="hrow"><span>JSON / PNG 저장</span><span class="kbd">Ctrl+S / +Shift</span></div>
+          <div class="hrow"><span>플레이 조작</span><span class="kbd">WASD·Space·Shift/E·R</span></div>
+        </div>
+        <button class="btn active" style="width:100%" onclick="toggleHelp()">닫기 [H / Esc]</button>
+      </div>
+    </div>
+    <div id="touchPad">
+      <div class="pad-l">
+        <div></div><button class="tbtn" data-a="up">▲</button><div></div>
+        <button class="tbtn" data-a="left">◀</button><button class="tbtn" data-a="down">▼</button><button class="tbtn" data-a="right">▶</button>
+      </div>
+      <div class="pad-r">
+        <button class="tbtn t-grap" data-a="grap">갈고리</button>
+        <button class="tbtn t-jump" data-a="jump">점프</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="palette"></div>
+</div>
+
+<script>
+'use strict';
+
+const W = 174, H = 114;
+const DEFAULT_RLE = [[0,699],[1,28],[0,7],[1,124],[0,15],[1,1],[0,26],[1,1],[0,97],[1,4],[0,10],[1,4],[0,31],[1,1],[0,26],[1,1],[0,97],[1,4],[0,10],[1,4],[0,31],[1,1],[0,26],[1,1],[0,97],[1,4],[0,10],[1,4],[0,31],[1,1],[0,26],[1,1],[0,97],[1,4],[0,10],[1,4],[0,31],[1,1],[0,26],[1,1],[0,97],[1,4],[0,10],[1,4],[0,31],[1,1],[0,26],[1,1],[0,71],[1,12],[2,14],[0,14],[1,4],[0,31],[1,1],[0,26],[1,1],[0,44],[1,9],[0,4],[1,10],[0,4],[1,12],[0,28],[1,4],[0,31],[1,1],[0,26],[1,1],[0,44],[1,9],[0,4],[1,26],[0,28],[1,4],[0,31],[1,1],[0,26],[1,1],[0,32],[1,67],[2,12],[0,35],[1,1],[0,26],[1,1],[0,32],[1,67],[0,47],[1,1],[0,4],[9,1],[0,44],[1,77],[0,47],[1,28],[0,7],[1,124],[0,15],[1,28],[0,7],[1,124],[0,50],[1,124],[0,50],[1,124],[0,746],[1,96],[0,2166],[1,11],[0,163],[1,15],[0,159],[1,30],[0,34],[1,32],[0,78],[1,33],[0,29],[1,34],[0,78],[1,36],[0,23],[1,37],[0,78],[1,96],[0,78],[1,96],[0,78],[1,96],[0,1260],[1,96],[0,21],[1,54],[0,3],[1,54],[0,70],[1,47],[0,3],[1,54],[0,70],[1,47],[0,3],[1,54],[0,70],[1,47],[0,3],[1,54],[0,70],[1,47],[0,3],[1,54],[0,70],[1,47],[0,3],[1,54],[0,77],[1,40],[0,3],[1,54],[0,77],[1,40],[0,3],[1,54],[0,83],[1,34],[0,3],[1,54],[0,83],[1,34],[0,3],[1,54],[0,83],[1,34],[0,3],[1,54],[0,83],[1,34],[0,3],[1,54],[0,83],[1,34],[0,3],[1,54],[0,32],[5,1],[1,9],[3,1],[0,19],[3,1],[5,1],[1,6],[0,13],[1,34],[0,3],[1,54],[0,32],[1,10],[3,1],[0,19],[3,1],[1,7],[0,13],[1,34],[0,3],[1,54],[0,32],[1,10],[3,1],[0,19],[3,1],[1,7],[0,13],[1,34],[0,3],[1,54],[0,32],[1,10],[3,1],[0,19],[3,1],[1,2],[0,1],[1,4],[0,13],[1,34],[0,3],[1,64],[5,1],[0,21],[1,4],[0,4],[1,2],[3,1],[0,19],[3,1],[1,2],[0,1],[1,11],[3,1],[2,5],[1,34],[0,3],[1,49],[0,37],[1,4],[0,4],[1,2],[3,1],[0,19],[3,1],[1,2],[0,1],[1,11],[3,1],[0,5],[1,8],[0,19],[1,7],[0,3],[1,49],[0,37],[1,4],[0,4],[1,2],[3,1],[0,7],[1,6],[0,6],[3,1],[1,2],[0,1],[1,11],[3,1],[0,5],[1,6],[0,21],[1,7],[0,3],[1,49],[0,37],[1,4],[0,4],[1,2],[3,1],[0,7],[1,6],[0,6],[3,1],[1,2],[0,1],[1,11],[3,1],[0,32],[1,7],[0,3],[1,12],[0,7],[1,30],[0,37],[1,4],[0,4],[1,25],[3,1],[1,11],[3,1],[0,32],[1,7],[0,3],[1,12],[0,7],[1,30],[0,37],[1,4],[0,4],[1,25],[3,1],[0,3],[1,8],[3,1],[0,35],[1,4],[0,3],[1,12],[0,7],[1,30],[0,37],[1,4],[0,4],[1,25],[3,1],[0,3],[1,8],[3,1],[0,35],[1,4],[0,3],[1,12],[0,7],[1,15],[0,52],[1,4],[0,4],[1,25],[3,1],[0,11],[3,1],[0,35],[1,4],[0,3],[1,3],[0,16],[1,15],[0,52],[1,4],[0,4],[1,25],[3,1],[0,13],[1,10],[0,24],[1,4],[0,3],[1,3],[0,16],[1,15],[0,37],[5,1],[1,8],[0,6],[1,4],[0,4],[1,25],[3,1],[0,13],[1,12],[0,22],[1,4],[0,3],[1,3],[0,16],[1,15],[0,37],[1,9],[0,6],[1,4],[0,1],[1,31],[3,1],[1,22],[0,22],[1,4],[0,3],[1,3],[0,16],[1,1],[0,51],[1,19],[0,1],[1,31],[3,1],[1,27],[6,14],[1,7],[0,3],[1,3],[0,16],[1,1],[0,48],[1,6],[0,17],[1,31],[3,1],[0,14],[1,34],[0,3],[1,3],[0,16],[1,1],[0,48],[1,6],[0,17],[1,31],[3,1],[0,22],[1,1],[0,23],[1,2],[0,3],[1,3],[0,16],[1,1],[0,48],[1,6],[0,14],[1,34],[3,1],[0,21],[1,2],[0,23],[1,2],[0,3],[1,3],[0,16],[1,1],[0,48],[1,6],[0,14],[1,34],[3,1],[0,21],[1,7],[0,18],[1,2],[0,3],[1,3],[0,16],[1,1],[0,48],[1,6],[0,14],[1,34],[3,1],[0,21],[1,7],[0,18],[1,2],[0,3],[1,3],[0,16],[1,1],[0,51],[1,51],[3,1],[0,21],[1,9],[0,16],[1,2],[0,3],[1,3],[0,16],[1,1],[0,51],[1,51],[3,1],[0,21],[1,9],[0,7],[10,1],[0,8],[1,2],[0,3],[1,1],[0,2],[1,9],[5,1],[1,7],[0,29],[5,1],[1,14],[0,7],[1,65],[2,1],[1,34],[0,3],[1,1],[0,2],[1,17],[0,29],[1,29],[0,5],[1,2],[0,19],[1,32],[3,1],[1,34],[0,3],[1,1],[0,48],[1,5],[0,9],[1,6],[0,5],[1,3],[0,6],[1,2],[0,19],[1,20],[0,6],[1,6],[3,1],[0,5],[1,12],[0,8],[1,9],[0,3],[1,1],[0,48],[1,5],[0,20],[1,3],[0,6],[1,2],[0,19],[1,20],[0,6],[1,6],[3,1],[0,11],[1,6],[0,8],[1,9],[0,3],[1,1],[0,33],[1,14],[0,1],[1,5],[0,20],[1,3],[0,6],[1,2],[0,19],[1,20],[0,6],[1,6],[3,1],[0,12],[1,5],[0,8],[1,9],[0,3],[1,1],[0,19],[1,2],[2,1],[1,25],[0,1],[1,5],[0,20],[1,3],[0,6],[1,2],[0,19],[1,20],[0,6],[1,6],[3,1],[0,12],[1,5],[0,8],[1,9],[0,3],[1,1],[0,19],[1,2],[3,1],[1,3],[0,23],[1,5],[0,15],[1,31],[0,4],[1,20],[0,6],[1,6],[3,1],[0,12],[1,5],[0,8],[1,9],[0,3],[1,1],[0,19],[1,2],[3,1],[1,3],[0,23],[1,5],[0,15],[1,31],[0,23],[1,1],[0,6],[1,6],[3,1],[0,12],[1,5],[0,8],[1,9],[0,3],[1,1],[0,21],[3,1],[0,1],[1,2],[0,23],[1,5],[0,9],[1,37],[0,23],[1,1],[0,12],[1,6],[0,7],[1,5],[0,8],[1,9],[0,3],[1,8],[2,4],[1,3],[2,5],[0,2],[3,1],[0,1],[1,2],[0,23],[1,5],[0,9],[1,37],[0,23],[1,1],[0,12],[1,6],[0,7],[1,5],[0,8],[1,9],[0,3],[1,8],[0,4],[1,3],[0,7],[3,1],[0,1],[1,2],[0,22],[1,52],[0,23],[1,1],[0,18],[1,6],[3,1],[1,5],[0,8],[1,9],[0,3],[1,8],[0,4],[1,10],[3,1],[1,11],[0,14],[1,52],[0,23],[1,1],[0,18],[1,6],[3,1],[1,5],[0,8],[1,9],[0,3],[1,2],[0,20],[3,1],[1,15],[0,10],[1,52],[0,23],[1,1],[0,24],[3,1],[1,5],[0,8],[1,9],[0,3],[1,2],[0,20],[3,1],[1,15],[0,10],[1,52],[0,23],[1,1],[0,24],[3,1],[0,13],[1,9],[0,3],[1,2],[0,20],[3,1],[1,19],[0,6],[1,82],[0,18],[3,1],[0,13],[1,9],[0,3],[1,2],[0,13],[1,27],[0,6],[1,82],[0,18],[3,1],[0,13],[1,9],[0,3],[1,2],[0,13],[1,121],[0,12],[3,1],[0,13],[1,9],[0,3],[1,136],[0,12],[3,1],[0,13],[1,9],[0,3],[1,142],[0,6],[3,1],[0,13],[1,9],[0,3],[1,142],[0,6],[3,1],[0,13],[1,9],[0,3],[1,171],[0,3],[1,171],[0,697]];
+function decodeDefault() {
+  const out = new Uint8Array(W * H);
+  let p = 0;
+  for (const [v, n] of DEFAULT_RLE) { out.fill(v, p, p + n); p += n; }
+  return out;
+}
+
+const LABELS = [
+  { x: 3,   y: 3.3,  text: '01 · 데브의 집' },
+  { x: 38,  y: 3.3,  text: '02 · 하층 훈련로 (구덩이 1·2 → 하강 1·2 → 승강기)' },
+  { x: 38,  y: 23.3, text: '03 · 정커상 마을 (서쪽 주거동 · 중앙 승강기 · 정커상 시장)' },
+  { x: 4,   y: 51.2, text: '04 · 외곽 회랑 · 제한구역 (수신탑 → 크레인 → 밸브실 → 냉각수조 → 관측동·시드 → 귀환로)' },
+];
+
+const T_EMPTY = 0, T_SOLID = 1, T_ONEWAY = 2, T_LADDER = 3, T_SPIKE = 4,
+      T_ANCHOR = 5, T_GLASS = 6, T_RAIL = 7, T_RESET = 8, T_SPAWN = 9, T_GOAL = 10;
+
+const CORE_TOOLS = [
+  { id: T_SOLID,  name: '벽/바닥', key: '1', color: '#334155' },
+  { id: T_ONEWAY, name: '발판',    key: '2', color: '#38bdf8' },
+  { id: T_LADDER, name: '사다리',  key: '3', color: '#eab308' },
+  { id: T_SPIKE,  name: '가시',    key: '4', color: '#ef4444' },
+  { id: T_ANCHOR, name: '갈고리',  key: '5', color: '#06b6d4' },
+  { id: T_EMPTY,  name: '지우개',  key: '6', color: '#0f172a' },
+];
+const EXTRA_TOOLS = [
+  { id: T_GLASS,  name: '유리교',  key: '7', color: '#22d3ee' },
+  { id: T_RAIL,   name: '레일',    key: '8', color: '#fb923c' },
+  { id: T_RESET,  name: '공중리셋', key: '9', color: '#c084fc' },
+  { id: T_SPAWN,  name: '시작점',  key: '0', color: '#60a5fa' },
+  { id: T_GOAL,   name: '목표',    key: '-', color: '#facc15' },
+];
+
+let grid = decodeDefault();
+let undoStack = [], redoStack = [];
+let selTool = T_SOLID, showExtra = false;
+let mode = 'edit'; // 'edit' | 'play'
+let overviewMode = true; // Starts in full-world overview; tap any spot to zoom right into chunky editing!
+let panMode = false, spacePan = false;
+let camX = 0, camY = 0, tilePx = 8;
+let savedEditCam = { x: 120, y: 62, s: 24 };
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const toastEl = document.getElementById('toast');
+const hintEl = document.getElementById('hintPill');
+const paletteEl = document.getElementById('palette');
+const touchPadEl = document.getElementById('touchPad');
+
+let toastT = 0;
+function toast(msg) { toastEl.textContent = msg; toastEl.style.opacity = '1'; toastT = 2.0; }
+
+const idx = (x, y) => y * W + x;
+const inB = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const getT = (x, y) => inB(x, y) ? grid[idx(x, y)] : T_SOLID;
+function setT(x, y, v) {
+  if (!inB(x, y)) return;
+  if (v === T_SPAWN) { for (let i = 0; i < grid.length; i++) if (grid[i] === T_SPAWN) grid[i] = T_EMPTY; }
+  grid[idx(x, y)] = v;
+}
+
+const STORE_KEY = 'deevseed_unified_world17_exact_v3';
+function saveLocal() { try { localStorage.setItem(STORE_KEY, JSON.stringify(Array.from(grid))); } catch (_) {} }
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const arr = JSON.parse(raw);
+    if (arr.length === W * H) grid = Uint8Array.from(arr);
+  } catch (_) {}
+}
+loadLocal();
+
+let lastW = 0, lastH = 0, didFirstFit = false;
+function syncSize() {
+  const st = document.getElementById('stage');
+  const cw = st.clientWidth, ch = st.clientHeight;
+  if (cw <= 0 || ch <= 0) return false;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cw !== lastW || ch !== lastH) {
+    lastW = cw; lastH = ch;
+    canvas.width = Math.floor(cw * dpr);
+    canvas.height = Math.floor(ch * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!didFirstFit || (overviewMode && mode === 'edit')) {
+      didFirstFit = true;
+      fitAll();
+    }
+  }
+  return true;
+}
+function resize() { syncSize(); }
+window.addEventListener('resize', resize);
+
+function fitAll() {
+  const st = document.getElementById('stage');
+  const cw = st.clientWidth || window.innerWidth, ch = st.clientHeight || (window.innerHeight - 120);
+  tilePx = Math.max(4, Math.min(cw / (W + 4), ch / (H + 4)));
+  camX = (W - cw / tilePx) * 0.5;
+  camY = (H - ch / tilePx) * 0.5;
+}
+
+function zoomIntoTile(gx, gy) {
+  overviewMode = false;
+  tilePx = Math.max(22, Math.min(34, Math.floor(canvas.clientHeight / 22)));
+  camX = gx - (canvas.clientWidth / tilePx) * 0.5;
+  camY = gy - (canvas.clientHeight / tilePx) * 0.5;
+  savedEditCam = { x: camX, y: camY, s: tilePx };
+  updateUI();
+  toast('확대 편집 모드 (M 키로 다시 전체 보기)');
+}
+
+function toggleOverview() {
+  if (mode === 'play') toggleMode();
+  if (!overviewMode) {
+    savedEditCam = { x: camX, y: camY, s: tilePx };
+    overviewMode = true;
+    fitAll();
+    toast('전체 17안 맵 보기 — 원하는 지점을 탭하면 바로 확대됩니다');
+  } else {
+    overviewMode = false;
+    camX = savedEditCam.x; camY = savedEditCam.y; tilePx = Math.max(18, savedEditCam.s);
+    toast('확대 편집 모드로 복귀');
+  }
+  updateUI();
+}
+
+function toggleHelp() {
+  const m = document.getElementById('helpModal');
+  m.style.display = (m.style.display === 'flex') ? 'none' : 'flex';
+}
+function doUndo() {
+  if (!undoStack.length) return;
+  redoStack.push(new Uint8Array(grid));
+  grid = undoStack.pop(); saveLocal(); toast('실행 취소');
+}
+function doRedo() {
+  if (!redoStack.length) return;
+  undoStack.push(new Uint8Array(grid));
+  grid = redoStack.pop(); saveLocal(); toast('다시 실행');
+}
+
+function renderPalette() {
+  paletteEl.innerHTML = '';
+  const list = showExtra ? [...CORE_TOOLS, ...EXTRA_TOOLS] : CORE_TOOLS;
+  list.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'tool' + (t.id === selTool && !panMode && !overviewMode ? ' sel' : '');
+    b.innerHTML = '<span class="sw" style="background:' + t.color + '"></span>' + t.name + ' <span class="kbd">' + t.key + '</span>';
+    b.onclick = () => { selTool = t.id; panMode = false; if (overviewMode) toggleOverview(); renderPalette(); updateUI(); };
+    paletteEl.appendChild(b);
+  });
+}
+
+function updateUI() {
+  const mBtn = document.getElementById('modeBtn');
+  const oBtn = document.getElementById('overviewBtn');
+  oBtn.classList.toggle('active', overviewMode && mode === 'edit');
+  document.getElementById('panBtn').classList.toggle('active', panMode || spacePan);
+  document.getElementById('extraBtn').classList.toggle('active', showExtra);
+
+  if (mode === 'play') {
+    mBtn.textContent = '✏ 편집 [P]'; mBtn.className = 'btn stop';
+    paletteEl.style.display = 'none'; touchPadEl.style.display = 'block';
+    hintEl.textContent = '플레이 모드 · WASD/화살표 이동 · Space 점프/더블 · Shift/E/클릭 갈고리 · P 편집 복귀';
+  } else {
+    mBtn.textContent = '▶ 플레이 [P]'; mBtn.className = 'btn play';
+    paletteEl.style.display = 'flex'; touchPadEl.style.display = 'none';
+    hintEl.textContent = overviewMode
+      ? '🗺 전체 17안 맵 (1:1 원본) — 수정할 구역을 한 번 탭(클릭)하면 큼직한 타일로 바로 확대됩니다!'
+      : '✏ 확대 편집 중 — 펜/드래그로 바로 수정 · 두 손가락 또는 Space+드래그 이동 · M 전체 보기 · P 즉시 플레이';
+  }
+  renderPalette();
+}
+
+document.getElementById('overviewBtn').onclick = toggleOverview;
+document.getElementById('modeBtn').onclick = () => toggleMode();
+document.getElementById('panBtn').onclick = () => { panMode = !panMode; if (overviewMode) toggleOverview(); updateUI(); };
+document.getElementById('undoBtn').onclick = doUndo;
+document.getElementById('redoBtn').onclick = doRedo;
+document.getElementById('extraBtn').onclick = () => { showExtra = !showExtra; updateUI(); };
+document.getElementById('helpBtn').onclick = toggleHelp;
+document.getElementById('zoomInBtn').onclick = () => {
+  if (overviewMode) overviewMode = false;
+  const cx = camX + canvas.clientWidth / (2 * tilePx), cy = camY + canvas.clientHeight / (2 * tilePx);
+  tilePx = Math.min(48, tilePx * 1.25);
+  camX = cx - canvas.clientWidth / (2 * tilePx); camY = cy - canvas.clientHeight / (2 * tilePx);
+  updateUI();
+};
+document.getElementById('zoomOutBtn').onclick = () => {
+  const cx = camX + canvas.clientWidth / (2 * tilePx), cy = camY + canvas.clientHeight / (2 * tilePx);
+  tilePx = Math.max(4, tilePx * 0.8);
+  camX = cx - canvas.clientWidth / (2 * tilePx); camY = cy - canvas.clientHeight / (2 * tilePx);
+  updateUI();
+};
+document.getElementById('resetBtn').onclick = () => {
+  undoStack.push(new Uint8Array(grid)); redoStack.length = 0;
+  grid = decodeDefault(); saveLocal(); toast('17안 원본 전체로 복원 완료');
+};
+function exportJson() {
+  const data = { format: 'DeevSeedWorld17Unified', width: W, height: H, tileUnits: 1.6, tiles: Array.from(grid) };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  a.download = 'deevseed_world17_unified.json'; a.click();
+  toast('전체 맵 JSON 저장 완료!');
+}
+function exportPng() {
+  const off = document.createElement('canvas');
+  const s = 12; off.width = W * s; off.height = H * s;
+  const oc = off.getContext('2d');
+  oc.fillStyle = '#0b131e'; oc.fillRect(0, 0, off.width, off.height);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = getT(x, y); if (t !== T_EMPTY) drawTile(oc, t, x * s, y * s, s);
+  }
+  const a = document.createElement('a');
+  a.href = off.toDataURL('image/png'); a.download = 'deevseed_world17_unified.png'; a.click();
+  toast('전체 맵 PNG 저장 완료!');
+}
+document.getElementById('saveJsonBtn').onclick = exportJson;
+document.getElementById('savePngBtn').onclick = exportPng;
+
+// Pointer handling (Overview tap-to-zoom + 2-finger pan/pinch + direct stylus painting)
+const ptrs = new Map();
+let drawing = false, lastPos = null, drawVal = T_SOLID, panMid = null, pinchD = 0, pinchS = 16;
+
+function ptToTile(clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  return { x: Math.floor((clientX - r.left) / tilePx + camX), y: Math.floor((clientY - r.top) / tilePx + camY) };
+}
+function drawLine(x0, y0, x1, y1, v) {
+  let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+  let sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx - dy;
+  while (true) {
+    setT(x0, y0, v);
+    if (x0 === x1 && y0 === y1) break;
+    let e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; x0 += sx; }
+    if (e2 < dx)  { err += dx; y0 += sy; }
+  }
+}
+
+canvas.addEventListener('pointerdown', e => {
+  window.focus(); canvas.focus();
+  if (mode === 'play') { grapTrig = true; return; }
+  canvas.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (ptrs.size === 2) {
+    drawing = false;
+    const ps = Array.from(ptrs.values());
+    pinchD = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+    pinchS = tilePx;
+    panMid = { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 };
+    return;
+  }
+  if (overviewMode) {
+    const p = ptToTile(e.clientX, e.clientY);
+    zoomIntoTile(p.x, p.y);
+    return;
+  }
+  if (panMode || spacePan || e.button === 1) {
+    panMid = { x: e.clientX, y: e.clientY };
+    return;
+  }
+  undoStack.push(new Uint8Array(grid)); redoStack.length = 0;
+  if (undoStack.length > 40) undoStack.shift();
+  drawing = true; drawVal = (e.button === 2) ? T_EMPTY : selTool;
+  lastPos = ptToTile(e.clientX, e.clientY);
+  setT(lastPos.x, lastPos.y, drawVal);
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (mode !== 'edit' || !ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) {
+    overviewMode = false;
+    const ps = Array.from(ptrs.values());
+    const mid = { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 };
+    const d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+    if (panMid) { camX -= (mid.x - panMid.x) / tilePx; camY -= (mid.y - panMid.y) / tilePx; }
+    if (pinchD > 10) tilePx = Math.max(4, Math.min(48, pinchS * (d / pinchD)));
+    panMid = mid;
+    return;
+  }
+  if ((panMode || spacePan) && panMid) {
+    camX -= (e.clientX - panMid.x) / tilePx; camY -= (e.clientY - panMid.y) / tilePx;
+    panMid = { x: e.clientX, y: e.clientY };
+    return;
+  }
+  if (drawing && lastPos) {
+    const p = ptToTile(e.clientX, e.clientY);
+    drawLine(lastPos.x, lastPos.y, p.x, p.y, drawVal);
+    lastPos = p;
+  }
+});
+
+function stopPtr(e) {
+  ptrs.delete(e.pointerId);
+  if (drawing) { drawing = false; lastPos = null; saveLocal(); }
+  if (ptrs.size < 2) { panMid = null; pinchD = 0; }
+}
+canvas.addEventListener('pointerup', stopPtr);
+canvas.addEventListener('pointercancel', stopPtr);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => {
+  if (mode === 'play') return;
+  e.preventDefault();
+  overviewMode = false;
+  const r = canvas.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const wx = mx / tilePx + camX, wy = my / tilePx + camY;
+  tilePx = Math.max(4, Math.min(48, tilePx * (e.deltaY < 0 ? 1.15 : 0.87)));
+  camX = wx - mx / tilePx; camY = wy - my / tilePx;
+  updateUI();
+}, { passive: false });
+
+// Instant Playtest Physics (spawns right in the viewed area!)
+const P = { x: 10, y: 15, w: 0.62, h: 1.22, vx: 0, vy: 0, face: 1, onG: false, coy: 0, jBuf: 0, dbl: true, lad: false, drop: 0, grap: null, gCd: 0, rail: false, sx: 10, sy: 15 };
+const resetCds = new Map();
+const inp = { l: false, r: false, u: false, d: false, jH: false };
+let jumpTrig = false, grapTrig = false;
+
+document.querySelectorAll('#touchPad .tbtn').forEach(b => {
+  const a = b.dataset.a;
+  const set = down => {
+    b.classList.toggle('down', down);
+    if (a === 'left') inp.l = down; else if (a === 'right') inp.r = down;
+    else if (a === 'up') inp.u = down; else if (a === 'down') inp.d = down;
+    else if (a === 'jump') { if (down && !inp.jH) jumpTrig = true; inp.jH = down; }
+    else if (a === 'grap' && down) grapTrig = true;
+  };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); set(true); });
+  b.addEventListener('pointerup',   e => { e.preventDefault(); set(false); });
+  b.addEventListener('pointercancel', () => set(false));
+});
+
+const kh = {};
+const TOOL_KEYS = {
+  Digit1: T_SOLID, Digit2: T_ONEWAY, Digit3: T_LADDER, Digit4: T_SPIKE, Digit5: T_ANCHOR, Digit6: T_EMPTY,
+  Digit7: T_GLASS, Digit8: T_RAIL, Digit9: T_RESET, Digit0: T_SPAWN, Minus: T_GOAL, KeyE: T_EMPTY, KeyX: T_EMPTY
+};
+
+window.addEventListener('keydown', e => {
+  const helpOpen = document.getElementById('helpModal').style.display === 'flex';
+  if (e.code === 'Escape') {
+    if (helpOpen) { toggleHelp(); return; }
+    if (mode === 'play') { toggleMode(); return; }
+  }
+  if (e.code === 'KeyH' || e.key === '?') { e.preventDefault(); toggleHelp(); return; }
+  if (helpOpen) return;
+
+  if (e.code === 'KeyP' || e.code === 'Tab') { e.preventDefault(); toggleMode(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); if (e.shiftKey) exportPng(); else exportJson(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) doRedo(); else doUndo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') { e.preventDefault(); doRedo(); return; }
+
+  if (mode === 'edit') {
+    if (e.code === 'Space') { e.preventDefault(); spacePan = true; updateUI(); return; }
+    if (e.code === 'KeyM') { e.preventDefault(); toggleOverview(); return; }
+    if (e.code === 'KeyZ') { e.preventDefault(); doUndo(); return; }
+    if (e.code === 'KeyY') { e.preventDefault(); doRedo(); return; }
+    if (e.code === 'KeyG') { e.preventDefault(); showExtra = !showExtra; updateUI(); return; }
+    if (e.code === 'Equal') { e.preventDefault(); document.getElementById('zoomInBtn').click(); return; }
+    if (e.code === 'Minus' && !e.shiftKey && !showExtra) { e.preventDefault(); document.getElementById('zoomOutBtn').click(); return; }
+    if (e.code in TOOL_KEYS) {
+      e.preventDefault();
+      selTool = TOOL_KEYS[e.code]; panMode = false;
+      if ([T_GLASS, T_RAIL, T_RESET, T_SPAWN, T_GOAL].includes(selTool) && !showExtra) showExtra = true;
+      if (overviewMode) toggleOverview(); else updateUI();
+      const found = [...CORE_TOOLS, ...EXTRA_TOOLS].find(t => t.id === selTool);
+      if (found) toast('브러시: ' + found.name);
+      return;
+    }
+    return;
+  }
+
+  if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+  if (!kh[e.code]) {
+    if (e.code === 'Space') jumpTrig = true;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE' || e.code === 'KeyJ') grapTrig = true;
+    if (e.code === 'KeyR') respawnPlayer();
+  }
+  kh[e.code] = true; syncK();
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space' && mode === 'edit') { spacePan = false; panMid = null; updateUI(); }
+  kh[e.code] = false; syncK();
+});
+window.addEventListener('blur', () => { spacePan = false; for (const k in kh) kh[k] = false; syncK(); });
+function syncK() {
+  inp.l = !!(kh['KeyA'] || kh['ArrowLeft']); inp.r = !!(kh['KeyD'] || kh['ArrowRight']);
+  inp.u = !!(kh['KeyW'] || kh['ArrowUp']);   inp.d = !!(kh['KeyS'] || kh['ArrowDown']);
+  inp.jH = !!kh['Space'];
+}
+
+function isSol(t) { return t === T_SOLID || t === T_GLASS; }
+function findSmartSpawn() {
+  const vw = canvas.clientWidth / tilePx, vh = canvas.clientHeight / tilePx;
+  const cx = Math.floor(camX + vw * 0.5), cy = Math.floor(camY + vh * 0.5);
+  for (let r = 0; r < 30; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const tx = cx + dx, ty = cy + dy;
+      if (inB(tx, ty) && !isSol(getT(tx, ty)) && !isSol(getT(tx, ty - 1)) && isSol(getT(tx, ty + 1))) {
+        return { x: tx + 0.5, y: ty + 0.2 };
+      }
+    }
+  }
+  return { x: 8.5, y: 15.2 };
+}
+function respawnPlayer() {
+  P.x = P.sx; P.y = P.sy; P.vx = 0; P.vy = 0; P.dbl = true; P.grap = null; P.lad = false; P.rail = false; resetCds.clear();
+}
+function toggleMode() {
+  if (mode === 'edit') {
+    savedEditCam = { x: camX, y: camY, s: tilePx };
+    const sp = overviewMode ? { x: 160.5, y: 79.2 } : findSmartSpawn();
+    P.sx = sp.x; P.sy = sp.y;
+    mode = 'play';
+    tilePx = Math.max(22, Math.min(34, Math.floor(canvas.clientHeight / 17)));
+    respawnPlayer();
+    toast('플레이 시작! (P/Esc 편집 복귀)');
+  } else {
+    mode = 'edit';
+    if (overviewMode) fitAll(); else { camX = savedEditCam.x; camY = savedEditCam.y; tilePx = savedEditCam.s; }
+  }
+  updateUI();
+}
+function nearAnchor() {
+  let best = null, bd = 11.0;
+  for (let y = Math.max(0, Math.floor(P.y - 12)); y <= Math.min(H - 1, Math.ceil(P.y + 12)); y++)
+    for (let x = Math.max(0, Math.floor(P.x - 12)); x <= Math.min(W - 1, Math.ceil(P.x + 12)); x++) {
+      if (getT(x, y) !== T_ANCHOR) continue;
+      const d = Math.hypot(x + 0.5 - P.x, y + 0.5 - P.y);
+      if (d < bd && d > 0.7) { bd = d; best = { x: x + 0.5, y: y + 0.5 }; }
+    }
+  return best;
+}
+
+function stepPlay(dt) {
+  for (const [k, v] of resetCds) { if (v - dt <= 0) resetCds.delete(k); else resetCds.set(k, v - dt); }
+  if (P.drop > 0) P.drop -= dt; if (P.gCd > 0) P.gCd -= dt;
+  if (jumpTrig) P.jBuf = 0.12; else if (P.jBuf > 0) P.jBuf -= dt;
+
+  const dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+  if (dir !== 0) P.face = dir;
+  const mt = getT(Math.floor(P.x), Math.floor(P.y)), ft = getT(Math.floor(P.x), Math.floor(P.y + P.h * 0.5));
+  if ((mt === T_LADDER || ft === T_LADDER) && (inp.u || inp.d)) { P.lad = true; P.grap = null; P.rail = false; P.dbl = true; }
+  else if (mt !== T_LADDER && ft !== T_LADDER) P.lad = false;
+
+  if (grapTrig && P.gCd <= 0 && !P.grap) {
+    const a = nearAnchor();
+    if (a) { P.grap = { x: a.x, y: a.y, t: 0.3 }; P.lad = false; P.rail = false; P.dbl = true; P.gCd = 0.2; }
+  }
+
+  const GRAV = 34.0, JV = -14.25;
+  if (P.grap) {
+    const dx = P.grap.x - P.x, dy = P.grap.y - P.y, d = Math.hypot(dx, dy);
+    P.grap.t -= dt;
+    if (d < 0.7 || P.grap.t <= 0 || jumpTrig) { P.vx = (dx / Math.max(0.1, d)) * 12 + dir * 3; P.vy = -12; P.dbl = true; P.grap = null; }
+    else { P.vx = (dx / d) * 24; P.vy = (dy / d) * 24; }
+  } else if (P.lad) {
+    P.vx = dir * 5.2; P.vy = ((inp.d ? 1 : 0) - (inp.u ? 1 : 0)) * 6.5;
+    if (P.jBuf > 0) { P.lad = false; P.vy = JV * 0.9; P.jBuf = 0; }
+  } else if (P.rail) {
+    P.vx = P.face * 13.5; P.vy = 0; P.dbl = true;
+    if (P.jBuf > 0) { P.rail = false; P.vy = JV; P.jBuf = 0; }
+  } else {
+    const tv = dir * 8.4, acc = P.onG ? 62 : 42;
+    if (P.vx < tv) P.vx = Math.min(tv, P.vx + acc * dt); else if (P.vx > tv) P.vx = Math.max(tv, P.vx - acc * dt);
+    P.vy = Math.min(22, P.vy + GRAV * dt);
+    if (!inp.jH && P.vy < -5) P.vy *= 0.85;
+    if (P.onG) P.coy = 0.1; else if (P.coy > 0) P.coy -= dt;
+    if (P.jBuf > 0) {
+      if (inp.d && P.onG) { P.drop = 0.22; P.onG = false; P.y += 0.12; P.jBuf = 0; }
+      else if (P.coy > 0) { P.vy = JV; P.onG = false; P.coy = 0; P.jBuf = 0; }
+      else if (P.dbl) { P.vy = JV * 0.96; P.dbl = false; P.jBuf = 0; }
+    }
+  }
+
+  const hw = P.w * 0.5, hh = P.h * 0.5;
+  P.x += P.vx * dt;
+  for (let ty = Math.floor(P.y - hh + 0.05); ty <= Math.floor(P.y + hh - 0.05); ty++) {
+    if (P.vx > 0 && isSol(getT(Math.floor(P.x + hw), ty))) { P.x = Math.floor(P.x + hw) - hw - 0.001; P.vx = 0; P.grap = null; P.rail = false; }
+    else if (P.vx < 0 && isSol(getT(Math.floor(P.x - hw), ty))) { P.x = Math.floor(P.x - hw) + 1 + hw + 0.001; P.vx = 0; P.grap = null; P.rail = false; }
+  }
+  const pf = P.y + hh; P.onG = false; P.y += P.vy * dt;
+  for (let tx = Math.floor(P.x - hw + 0.06); tx <= Math.floor(P.x + hw - 0.06); tx++) {
+    if (P.vy >= 0) {
+      const fy = Math.floor(P.y + hh), t = getT(tx, fy);
+      if (isSol(t)) { P.y = fy - hh - 0.001; P.vy = 0; P.onG = true; P.dbl = true; P.grap = null; }
+      else if (t === T_ONEWAY && P.drop <= 0 && pf <= fy + 0.15) { P.y = fy - hh - 0.001; P.vy = 0; P.onG = true; P.dbl = true; }
+      else if (t === T_RAIL && pf <= fy + 0.55) { P.y = fy + 0.35 - hh; P.vy = 0; P.rail = true; P.dbl = true; }
+    } else if (P.vy < 0) {
+      const cy = Math.floor(P.y - hh);
+      if (isSol(getT(tx, cy))) { P.y = cy + 1 + hh + 0.001; P.vy = 0; P.grap = null; }
+    }
+  }
+  if (P.rail && getT(Math.floor(P.x), Math.floor(P.y + hh + 0.25)) !== T_RAIL) { P.rail = false; P.vy = -4.5; }
+
+  const gx = Math.floor(P.x), gy = Math.floor(P.y);
+  if (getT(gx, gy) === T_SPIKE || getT(gx, Math.floor(P.y + hh - 0.05)) === T_SPIKE) { toast('가시 피격 — 복귀'); respawnPlayer(); }
+  if (getT(gx, gy) === T_RESET) { const k = gx + ',' + gy; if (!resetCds.has(k)) { resetCds.set(k, 1.5); P.dbl = true; if (P.vy > -8) P.vy = -10.5; } }
+  if (getT(gx, gy) === T_GOAL) toast('★ 시드(목표) 도달!');
+
+  const vw = canvas.clientWidth / tilePx, vh = canvas.clientHeight / tilePx;
+  camX += (P.x - vw * 0.5 - camX) * Math.min(1, dt * 8);
+  camY += (P.y - vh * 0.55 - camY) * Math.min(1, dt * 8);
+  jumpTrig = false; grapTrig = false;
+}
+
+function drawTile(c, t, px, py, s) {
+  if (t === T_SOLID) {
+    c.fillStyle = '#3b4f6b'; c.fillRect(px, py, s, s);
+    if (s >= 10) { c.strokeStyle = '#526885'; c.strokeRect(px + 0.5, py + 0.5, s - 1, s - 1); }
+  } else if (t === T_GLASS) {
+    c.fillStyle = 'rgba(34, 211, 238, 0.58)'; c.fillRect(px, py, s, s);
+    if (s >= 8) { c.strokeStyle = '#67e8f9'; c.strokeRect(px + 0.5, py + 0.5, s - 1, s - 1); }
+  } else if (t === T_ONEWAY) {
+    c.fillStyle = '#38bdf8'; c.fillRect(px, py, s, Math.max(2, s * 0.28));
+  } else if (t === T_LADDER) {
+    c.strokeStyle = '#eab308'; c.lineWidth = Math.max(1.2, s * 0.14);
+    c.beginPath();
+    c.moveTo(px + s * 0.25, py); c.lineTo(px + s * 0.25, py + s);
+    c.moveTo(px + s * 0.75, py); c.lineTo(px + s * 0.75, py + s);
+    c.moveTo(px + s * 0.25, py + s * 0.5); c.lineTo(px + s * 0.75, py + s * 0.5);
+    c.stroke();
+  } else if (t === T_SPIKE) {
+    c.fillStyle = '#ef4444';
+    c.beginPath(); c.moveTo(px, py + s); c.lineTo(px + s * 0.5, py + s * 0.15); c.lineTo(px + s, py + s); c.closePath(); c.fill();
+  } else if (t === T_ANCHOR) {
+    c.fillStyle = '#22d3ee'; c.beginPath(); c.arc(px + s * 0.5, py + s * 0.5, Math.max(2.5, s * 0.36), 0, Math.PI * 2); c.fill();
+  } else if (t === T_RAIL) {
+    c.fillStyle = '#fb923c'; c.fillRect(px, py + s * 0.36, s, Math.max(2, s * 0.26));
+  } else if (t === T_RESET) {
+    c.fillStyle = '#c084fc'; c.fillRect(px + s * 0.2, py + s * 0.2, s * 0.6, s * 0.6);
+  } else if (t === T_SPAWN) {
+    c.fillStyle = '#60a5fa'; c.beginPath(); c.arc(px + s * 0.5, py + s * 0.5, Math.max(3, s * 0.36), 0, Math.PI * 2); c.fill();
+  } else if (t === T_GOAL) {
+    c.fillStyle = '#facc15'; c.beginPath(); c.arc(px + s * 0.5, py + s * 0.5, Math.max(3.5, s * 0.44), 0, Math.PI * 2); c.fill();
+  }
+}
+
+function render() {
+  if (!syncSize()) return;
+  const cw = lastW, ch = lastH, s = tilePx;
+  ctx.fillStyle = '#070c12'; ctx.fillRect(0, 0, cw, ch);
+
+  const sx = Math.max(0, Math.floor(camX)), ex = Math.min(W - 1, Math.ceil(camX + cw / s));
+  const sy = Math.max(0, Math.floor(camY)), ey = Math.min(H - 1, Math.ceil(camY + ch / s));
+
+  if (mode === 'edit' && s >= 12) {
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.32)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = sx; x <= ex + 1; x++) { const lx = Math.round((x - camX) * s) + 0.5; ctx.moveTo(lx, 0); ctx.lineTo(lx, ch); }
+    for (let y = sy; y <= ey + 1; y++) { const ly = Math.round((y - camY) * s) + 0.5; ctx.moveTo(0, ly); ctx.lineTo(cw, ly); }
+    ctx.stroke();
+  }
+
+  for (let y = sy; y <= ey; y++) {
+    for (let x = sx; x <= ex; x++) {
+      const t = getT(x, y);
+      if (t === T_EMPTY || (mode === 'play' && t === T_SPAWN)) continue;
+      if (t === T_RESET && resetCds.has(x + ',' + y)) ctx.globalAlpha = 0.25;
+      drawTile(ctx, t, (x - camX) * s, (y - camY) * s, s);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  if (mode === 'edit') {
+    ctx.font = '700 ' + Math.max(11, Math.min(15, s * 1.1)) + 'px sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    for (const lb of LABELS) ctx.fillText(lb.text, (lb.x - camX) * s, (lb.y - camY) * s);
+  }
+
+  if (mode === 'play') {
+    const px = (P.x - camX) * s, py = (P.y - camY) * s, pw = P.w * s, ph = P.h * s;
+    if (P.grap) {
+      ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo((P.grap.x - camX) * s, (P.grap.y - camY) * s); ctx.stroke();
+    }
+    const na = nearAnchor();
+    if (na) {
+      ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc((na.x - camX) * s, (na.y - camY) * s, s * 0.55, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = P.dbl ? '#38bdf8' : '#a855f7';
+    ctx.fillRect(px - pw * 0.5, py - ph * 0.5, pw, ph);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(px - pw * 0.52, py - ph * 0.56, pw * 1.04, ph * 0.28);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
+    ctx.strokeRect(px - pw * 0.5, py - ph * 0.5, pw, ph);
+  }
+}
+
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - lastT) / 1000);
+  lastT = now;
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = '0'; }
+  if (mode === 'play') stepPlay(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+resize();
+fitAll();
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
